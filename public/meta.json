@@ -1,23 +1,23 @@
 {
   "$schema": "https://raw.githubusercontent.com/Minit-Games/minit-sdk/master/schemas/meta.schema.json",
   "schemaVersion": 1,
-  "title": "PlayCanvas Bouncy Ball 🏐🌱",
-  "controls": "- **Tap the ball** to bounce it — every tap scores\n- **Hit it again in mid-air** to keep a rally going\n- **Beat the clock** — you have 30 seconds",
-  "logic": "- Each tap is worth the post's **points per tap**, so a modded post can be worth more per bounce\n- Taps land in a **rally** until the ball touches the grass — letting it drop resets the count\n- The run ends itself after **30 seconds**, and your best rally is what gets remembered",
-  "description": "## What's This? 🏐\n\nA ball on the grass, in 3D. Tap it, it bounces, you score. Keep hitting it in mid-air to build a rally, before the 30 second clock runs out.\n\n## Scoring ⭐\n\n- Every tap is worth the post's **points per tap** (10 by default)\n- Consecutive mid-air hits build a **rally** — let the ball land and it starts over 🔄\n- Your longest rally is what shows up next to your score 🏆\n\n## Tips 💡\n\n- The ball hangs for a moment at the top of its arc — that is the easy hit 🎯\n- Hitting it off-centre pushes it sideways, so you can steer it back to the middle ↔️\n- A gentle rhythm beats frantic tapping; let it come to you 🥁",
+  "title": "Close the Elevator 🚪🧟",
+  "controls": "- **Tap the big red Close button** to shut the elevator door\n- Let normal people in, but **shut the door before a monster gets inside**\n- Button is on the bottom right — you have **1 minute**",
+  "logic": "- Each floor sends **1–3 survivors** walking out of the corridor fog, followed by **monsters**\n- Every monster that enters the elevator **takes one saved survivor** and slams the door automatically\n- Closing the door sends the elevator down to the next floor; save **10 people** before the minute runs out",
+  "description": "A first-person PS1-style horror rush. Let the normal people out of the fog into the elevator, then hit **Close** before the zombies reach you. Every monster that sneaks in takes a saved survivor — save **10 people** in 1 minute! 🚪🧟",
   "resultSorting": "highestScore",
   "license": "proprietary",
-  "credits": "Music: \"Title Screen\" from 5 Chiptunes (Action) by Juhani Junkala (SubspaceAudio), released under CC0. Built with the PlayCanvas engine (MIT). UI fonts Lato and Bowlby One SC ship with the Minit SDK under the SIL Open Font License 1.1.",
-  "sourceUrl": "https://opengameart.org/content/5-chiptunes-action",
+  "credits": "Original game code, 3D models (built in Blender) and synthesised music created for Close the Elevator. Built with the PlayCanvas engine (MIT). UI fonts Lato and Bowlby One SC ship with the Minit SDK under the SIL Open Font License 1.1.",
   "config": [
     {
-      "key": "pointsPerTap",
+      "key": "seed",
       "valueType": "number",
-      "value": "10",
-      "min": 1,
-      "max": 100,
+      "value": "1337",
+      "min": 0,
+      "max": 999999999,
+      "step": 1,
       "moddable": true,
-      "description": "Points awarded for each tap on the ball."
+      "description": "Random seed: picks corridors, survivor counts, and which people and monsters appear."
     },
     {
       "key": "sound",

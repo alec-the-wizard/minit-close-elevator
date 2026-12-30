@@ -1,9 +1,9 @@
 {
-  "name": "minit-template-playcanvas",
+  "name": "close-the-elevator",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "PlayCanvas starter template for Minit Games",
+  "description": "Close the Elevator - a first-person PS1-style horror game for Minit Games",
   "scripts": {
     "dev": "vite",
     "build": "vite build && node tools/check-meta.mjs",

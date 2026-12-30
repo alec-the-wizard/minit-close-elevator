@@ -1,13 +1,20 @@
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-<title>Bouncy Ball</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>Close the Elevator</title>
+<link rel="icon" href="data:," />
 
 <style>
-	:root { color-scheme: dark; }
+	:root {
+		color-scheme: dark;
+		--bone: #e9e2cf;
+		--amber: #e8b23a;
+		--blood: #ff4a38;
+	}
 	html, body {
 		margin: 0;
+		width: 100%;
 		height: 100%;
-		background: #0d1b2a;
+		background: #06080a;
 		overflow: hidden;
 		/* Touch is the only input, and the browser's own gestures are all
 		   unwanted: double-tap zoom eats fast repeat taps, and the overscroll
@@ -17,9 +24,268 @@
 		-webkit-user-select: none;
 		user-select: none;
 		-webkit-tap-highlight-color: transparent;
+		font-family: "Courier New", ui-monospace, Menlo, Consolas, monospace;
 	}
-	#application-canvas { display: block; width: 100%; height: 100%; outline: none; }
+	#application-canvas {
+		position: fixed;
+		inset: 0;
+		display: block;
+		width: 100%;
+		height: 100%;
+		outline: none;
+		image-rendering: pixelated;
+		image-rendering: crisp-edges;
+		background: #06080a;
+	}
 
+	/* ---- CRT dressing: scanlines + vignette, never intercepting touches ---- */
+	#crt {
+		position: fixed;
+		inset: 0;
+		z-index: 5;
+		pointer-events: none;
+		background:
+			repeating-linear-gradient(0deg,
+				rgba(0, 0, 0, 0.20) 0px,
+				rgba(0, 0, 0, 0.20) 1px,
+				rgba(0, 0, 0, 0.0) 1px,
+				rgba(0, 0, 0, 0.0) 3px);
+		mix-blend-mode: multiply;
+		opacity: 0.75;
+	}
+	#vignette {
+		position: fixed;
+		inset: 0;
+		z-index: 6;
+		pointer-events: none;
+		background: radial-gradient(ellipse at 50% 48%,
+			rgba(0, 0, 0, 0) 46%,
+			rgba(0, 0, 0, 0.34) 82%,
+			rgba(0, 0, 0, 0.72) 100%);
+	}
+	#flash {
+		position: fixed;
+		inset: 0;
+		z-index: 8;
+		pointer-events: none;
+		opacity: 0;
+		background: radial-gradient(ellipse at 50% 50%,
+			rgba(196, 28, 20, 0.30) 0%,
+			rgba(132, 8, 10, 0.78) 100%);
+		transition: opacity 0.55s ease-out;
+	}
+	#flash.on {
+		opacity: 1;
+		transition: opacity 0.03s linear;
+	}
+
+	/* ---- HUD ---------------------------------------------------------------- */
+	#hud {
+		position: fixed;
+		inset: 0;
+		z-index: 20;
+		pointer-events: none;
+		color: var(--bone);
+	}
+	#topbar {
+		position: absolute;
+		top: calc(env(safe-area-inset-top, 0px) + 12px);
+		left: 50%;
+		transform: translateX(-50%);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 5px;
+		max-width: 96vw;
+	}
+	#saved-panel {
+		position: relative;
+		padding: 8px 20px 7px;
+		background: linear-gradient(180deg, rgba(22, 18, 20, 0.92), rgba(10, 9, 11, 0.92));
+		border: 2px solid #45302e;
+		border-radius: 5px;
+		box-shadow:
+			0 0 0 1px #000,
+			inset 0 0 0 1px rgba(255, 220, 190, 0.06),
+			0 4px 0 rgba(0, 0, 0, 0.55),
+			0 8px 18px rgba(0, 0, 0, 0.45);
+		font-size: clamp(17px, 5vw, 25px);
+		font-weight: 700;
+		letter-spacing: 0.02em;
+		white-space: nowrap;
+		color: #d9cfb8;
+		text-shadow: 2px 2px 0 #000;
+	}
+	#saved-panel .saved-num {
+		display: inline-block;
+		color: var(--blood);
+		font-size: 1.14em;
+		margin-left: 4px;
+		transform-origin: 50% 70%;
+	}
+	#saved-panel .saved-num.pop {
+		animation: saved-pop 0.34s ease-out;
+	}
+	#saved-panel .saved-num.hurt {
+		animation: saved-hurt 0.45s ease-out;
+	}
+	@keyframes saved-pop {
+		0% { transform: scale(1); }
+		35% { transform: scale(1.42); color: #fff1c8; }
+		100% { transform: scale(1); }
+	}
+	@keyframes saved-hurt {
+		0% { transform: translateX(0) scale(1.3); color: #fff; }
+		25% { transform: translateX(-4px) scale(1.3); }
+		55% { transform: translateX(4px) scale(1.2); }
+		100% { transform: translateX(0) scale(1); }
+	}
+	#saved-panel::before {
+		content: "";
+		position: absolute;
+		left: 12px;
+		top: -2px;
+		width: 46px;
+		height: 2px;
+		background: var(--blood);
+		box-shadow: 0 0 8px rgba(255, 74, 56, 0.6);
+	}
+	#subline {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		padding: 3px 11px;
+		background: rgba(8, 9, 11, 0.66);
+		border: 1px solid rgba(233, 226, 207, 0.12);
+		border-radius: 4px;
+		font-size: clamp(11px, 3.1vw, 14px);
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: #b6ad97;
+		text-shadow: 1px 1px 0 #000;
+	}
+	#subline .sep { color: #5d5447; }
+	#timer { color: var(--amber); min-width: 3.4em; text-align: center; }
+	#timer.low { color: var(--blood); animation: timer-blink 0.8s steps(2, start) infinite; }
+	@keyframes timer-blink { 50% { opacity: 0.35; } }
+
+	/* ---- the big red Close button ------------------------------------------ */
+	#close-btn {
+		position: absolute;
+		right: clamp(18px, 5vw, 40px);
+		bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(22px, 5.5vh, 46px));
+		width: clamp(112px, 31vw, 150px);
+		height: clamp(112px, 31vw, 150px);
+		padding: 0;
+		border: none;
+		border-radius: 50%;
+		pointer-events: auto;
+		cursor: pointer;
+		touch-action: manipulation;
+		-webkit-tap-highlight-color: transparent;
+		color: #fff4e8;
+		font-family: "Arial Black", Impact, "Lato", system-ui, sans-serif;
+		font-weight: 900;
+		font-size: clamp(22px, 6.3vw, 32px);
+		letter-spacing: 0.02em;
+		text-transform: uppercase;
+		text-shadow: 0 3px 0 #5c0909, 0 0 12px rgba(255, 140, 110, 0.45);
+		background:
+			radial-gradient(circle at 36% 28%,
+				#ff7b63 0%,
+				#e62d22 34%,
+				#b1150f 70%,
+				#750b09 100%);
+		box-shadow:
+			0 0 0 clamp(5px, 1.5vw, 8px) #241314,
+			0 0 0 clamp(8px, 2.3vw, 12px) #6d1713,
+			0 9px 0 #3c0808,
+			0 14px 22px rgba(0, 0, 0, 0.68),
+			inset 0 7px 12px rgba(255, 225, 205, 0.30),
+			inset 0 -12px 18px rgba(40, 0, 0, 0.55);
+		transition: transform 0.07s ease-out, filter 0.18s ease-out, box-shadow 0.18s ease-out;
+		z-index: 22;
+		overflow: hidden;
+	}
+	#close-btn::before {
+		/* glassy highlight across the top of the dome */
+		content: "";
+		position: absolute;
+		left: 18%;
+		right: 22%;
+		top: 9%;
+		height: 26%;
+		border-radius: 50%;
+		background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0));
+		pointer-events: none;
+	}
+	#close-btn .btn-label {
+		position: relative;
+		display: inline-block;
+		transform: translateY(-2px);
+	}
+	#close-btn.armed {
+		animation: armed-pulse 1.05s ease-in-out infinite;
+	}
+	@keyframes armed-pulse {
+		0%, 100% {
+			box-shadow:
+				0 0 0 clamp(5px, 1.5vw, 8px) #241314,
+				0 0 0 clamp(8px, 2.3vw, 12px) #6d1713,
+				0 9px 0 #3c0808,
+				0 14px 22px rgba(0, 0, 0, 0.68),
+				0 0 0 0 rgba(255, 72, 50, 0),
+				inset 0 7px 12px rgba(255, 225, 205, 0.30),
+				inset 0 -12px 18px rgba(40, 0, 0, 0.55);
+		}
+		50% {
+			box-shadow:
+				0 0 0 clamp(5px, 1.5vw, 8px) #241314,
+				0 0 0 clamp(8px, 2.3vw, 12px) #8b1e18,
+				0 9px 0 #3c0808,
+				0 14px 22px rgba(0, 0, 0, 0.68),
+				0 0 26px 8px rgba(255, 72, 50, 0.42),
+				inset 0 7px 12px rgba(255, 225, 205, 0.34),
+				inset 0 -12px 18px rgba(40, 0, 0, 0.55);
+		}
+	}
+	#close-btn.idle {
+		filter: saturate(0.42) brightness(0.58);
+		animation: none;
+		cursor: default;
+	}
+	#close-btn.locked {
+		filter: saturate(0.22) brightness(0.46);
+		animation: none;
+		cursor: not-allowed;
+	}
+	#close-btn.locked .btn-label { opacity: 0.55; }
+	#close-btn.pressed {
+		transform: translateY(6px) scale(0.96);
+		box-shadow:
+			0 0 0 clamp(5px, 1.5vw, 8px) #1d0f10,
+			0 0 0 clamp(8px, 2.3vw, 12px) #551210,
+			0 3px 0 #3c0808,
+			0 7px 12px rgba(0, 0, 0, 0.7),
+			inset 0 5px 10px rgba(255, 220, 200, 0.24),
+			inset 0 -8px 16px rgba(40, 0, 0, 0.6);
+	}
+	#close-btn.shake {
+		animation: btn-shake 0.32s ease-in-out;
+	}
+	@keyframes btn-shake {
+		0%, 100% { transform: translateX(0); }
+		20% { transform: translateX(-7px) rotate(-2deg); }
+		40% { transform: translateX(6px) rotate(2deg); }
+		60% { transform: translateX(-5px) rotate(-1.5deg); }
+		80% { transform: translateX(4px) rotate(1deg); }
+	}
+
+	@media (max-height: 520px) {
+		#close-btn { width: clamp(96px, 22vh, 124px); height: clamp(96px, 22vh, 124px); bottom: 14px; }
+		#topbar { top: 6px; }
+	}
 </style>
 
 <script>
@@ -174,4 +440,25 @@
 </script>
 
 <canvas id="application-canvas"></canvas>
+
+<div id="crt"></div>
+<div id="vignette"></div>
+<div id="flash"></div>
+
+<div id="hud">
+	<div id="topbar">
+		<div id="saved-panel" aria-live="polite">
+			People saved: <span class="saved-num" id="saved-num">0/10</span>
+		</div>
+		<div id="subline">
+			<span id="floor">Floor B1</span>
+			<span class="sep">/</span>
+			<span id="timer">1:00</span>
+		</div>
+	</div>
+	<button id="close-btn" class="idle" type="button" aria-label="Close the elevator door" aria-disabled="true">
+		<span class="btn-label">Close</span>
+	</button>
+</div>
+
 <script type="module" src="/src/main.js"></script>

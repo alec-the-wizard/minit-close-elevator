@@ -1,94 +1,52 @@
-# minit-template-playcanvas
+# Close the Elevator 🚪🧟
 
-> **Learn page:** [PlayCanvas on Minit](https://minit.studio/docs/playcanvas) — the official guide this template implements.
+A 1-minute, first-person PS1-style horror game for the
+[Minit Games](https://minit.studio) platform, built with the
+[PlayCanvas](https://playcanvas.com) engine and the official
+[`@minit-games/sdk`](https://www.npmjs.com/package/@minit-games/sdk).
 
-A complete, working Minit game on the [PlayCanvas](https://playcanvas.com)
-engine, built with Vite and the official
-[`@minit-games/sdk`](https://www.npmjs.com/package/@minit-games/sdk). Same game
-as the Defold, Godot, Unity and vanilla templates, in 3D.
-
-**The game.** A ball sits on the grass. Tap it and it bounces, and every tap
-scores. Hit it again in mid-air to build a rally; let it land and the rally
-resets. A 30 second clock ends the run and posts the result -- the host owns
-what happens either side of a run, so the game never asks the player to end it.
+You are trapped inside a descending elevator, staring at the door. Every floor
+a foggy corridor appears: **1–3 normal people** walk out of the fog toward you,
+then **zombies** follow. Let the people in and tap the big red **Close** button
+before a monster reaches the doorway. A monster that gets inside takes one of
+your saved survivors with it and slams the door automatically. The lift drops
+to the floor below, and you go again. Save **10 people** before the **60
+seconds** run out — your score is simply how many people you saved (0–10).
 
 ```bash
 npm install
-npm run dev        # local dev server
-npm run package    # build, verify, and write dist/minit-template-playcanvas.zip
+npm run dev        # local dev server (http://localhost:5173)
+npm run package    # build, verify, and write dist/close-the-elevator.zip
 ```
 
-Upload `dist/minit-template-playcanvas.zip` at
-[minit.studio](https://minit.studio).
+Upload `dist/close-the-elevator.zip` at [minit.studio](https://minit.studio).
 
-## Tools and configuration
+## What is in the game
 
-Everything in `tools/` needs **Node 22 or newer** and a Chromium-based browser.
-There is nothing else to install — the scripts use only Node built-ins.
-
-**The browser.** The audio gate drives a real browser over the DevTools
-protocol, so it needs one present. It takes the first that exists on disk, which
-on most machines means there is nothing to configure:
-
-| OS | Tried, in order |
-|---|---|
-| macOS | Google Chrome, Microsoft Edge, Chromium |
-| Windows | Google Chrome, Microsoft Edge *(Edge ships with Windows)* |
-| Linux | `google-chrome`, `google-chrome-stable`, `chromium`, `chromium-browser`, `microsoft-edge` |
-
-Set `CHROME` to override it with any Chromium build. On macOS and Linux:
-
-```bash
-CHROME="/path/to/chrome" npm run package
-```
-
-and on Windows, from `cmd`:
-
-```
-set CHROME=C:\path\to\msedge.exe
-npm run package
-```
-
-If none is found the run stops immediately and lists every path it tried.
-Opera is deliberately *not* tried: it is Chromium, but several builds refuse
-remote debugging and then fail exactly like a missing browser.
-
-### On Windows, use `cmd` rather than PowerShell
-
-PowerShell's execution policy blocks `npm.ps1`, so any `npm run …` fails with
-*"running scripts is disabled on this system"* before this template runs at all.
-That is a Windows security setting rather than anything here, and you do not
-need to weaken it — use `cmd`, or call Node directly:
-
-```
-node tools/package.mjs
-```
-## Layout
-
-```
-index.html            page shell + the audio repair — read the comments
-src/main.js           SDK lifecycle, scoring, HUD — the part worth copying
-src/scene.js          the 3D scene: camera, light, ground, ball, physics
-src/audio.js          one AudioContext: the music loop and synthesised effects
-src/assets/music.js   generated — the loop, as inlined mu-law bytes
-public/meta.json      title, controls, logic, description, config knobs
-public/THIRD-PARTY-NOTICES.txt
-tools/                build, validation, and the offline + audio gates
-```
-
-`public/` is copied verbatim to the root of `dist/`, which puts `meta.json` and
-the notices at the root of the ZIP where the console reads them.
-
-## The three calls that matter
-
-A Minit drop is one session: load → play → result. No title screen, no "tap to
-begin", no replay menu — the host owns both ends.
-
-| Call | When | Where |
-| --- | --- | --- |
-| `initializeSDK()` | once, at startup | `src/main.js` top |
-| `loadingDone()` | the first interactive frame is on screen | in the update handler |
-| `reportResult(score, { flavorText, userData })` | once, when the run ends | `endGame()` |
+- **Elevator cabin** — first-person view at the door, with a metal interior,
+  sliding steel doors, a live floor indicator and **flanking glass windows plus
+  long side-wall windows**. Outside the glass is a concrete shaft lobby; every
+  landing has glowing floor plates and monsters lurking at the glass.
+- **Five hand-built corridors**, picked at random (never the same twice in a
+  row): *St. Jude's Ward* (hospital), *Maple Apartments*, *Parking P3*,
+  *Blackwood Elementary* (school) and *Metro Line 9*. Each has its own
+  textures, props, lighting colour, flickering lights and fog.
+- **Seven Blender-built low-poly characters** — four survivors (office worker,
+  nurse, grandma, kid) and three zombie-like monsters (walker, ghoul, brute).
+- **PS1 presentation** — rendered at 384 px tall with nearest-neighbour
+  upscaling, pixelated low-res textures, vertex-coloured faceted models,
+  ~14 fps quantised character animation, scanline/vignette overlay, fog and
+  eerie coloured lighting.
+- **Original soundtrack** synthesised in code (`tools/gen-music.mjs`): a
+  21-second D-minor loop with pulsing bass, minor pad, music-box melody,
+  heartbeat and distant clanks, inlined as G.711 mu-law. All sound effects are
+  synthesised live in `src/audio.js`.
+- **Tutorial for first-time players** built around the first floor itself (no
+  dialog): two people walk in, the Close button is locked until both are
+  inside, then time freezes with a zombie standing in the corridor and the SDK
+  tutorial finger + highlight point at the Close button. Closing the door
+  completes the tutorial and the timed run starts on the floor below with a
+  fresh 0/10 counter.
 
 ## Config values
 
@@ -97,75 +55,123 @@ including `"false"` — coerce every one.
 
 | Key | Type | Default | Effect |
 | --- | --- | --- | --- |
-| `pointsPerTap` | number, 1–100 | `10` | Points per tap on the ball |
-| `sound` | boolean | `true` | Sound effects |
+| `seed` | number, 0–999999999 | `1337` | Random seed for corridor order, survivor counts (1–3), monster counts/speeds and which models appear |
+| `sound` | boolean | `true` | Sound effects and ambience |
 | `music` | boolean | `true` | Background music loop |
 
 ```
-http://localhost:5173/?pointsPerTap=25&music=false
+http://localhost:5173/?seed=42&music=false&tutorial=1
 ```
+
+All gameplay randomness comes from a seeded `mulberry32` generator
+(`src/rng.js`): the same seed always produces the same floors, people and
+monsters on every device. The tutorial uses its own tiny RNG so its example
+actors never shift what a seed produces in the timed run.
+
+## Layout
+
+```
+index.html              page shell, HUD + Close button, CRT overlay, inline audio repair
+src/main.js             SDK lifecycle, HUD, tutorial hint, scoring, input
+src/scene.js            PlayCanvas world: elevator, shaft landings, corridors, game state machine
+src/characters.js       character factory + rigid-part animation
+src/textures.js         procedural canvas textures + materials for every surface and corridor
+src/rng.js              seeded RNG helpers
+src/audio.js            one AudioContext: music loop, ambience and synthesised effects
+src/assets/models.js    generated from Blender — geometry + palette for the 7 characters
+src/assets/music.js     generated — the music loop as inlined mu-law bytes
+public/meta.json        title, controls, logic, short description, config knobs
+public/THIRD-PARTY-NOTICES.txt
+blender/build_models.py Blender script that builds all characters and exports models.js
+blender/close_the_elevator.blend  saved Blender source scene
+tools/gen-music.mjs     synthesises the music loop and rewrites src/assets/music.js
+tools/                  build, validation, offline + audio gates
+```
+
+`public/` is copied verbatim to the root of `dist/`, which puts `meta.json` and
+the notices at the root of the ZIP where the console reads them.
+
+## Rebuilding the models and music
+
+- **Models**: open `blender/close_the_elevator.blend` in Blender, or run
+  `blender/build_models.py` inside Blender (it was built with Blender 5.2 via
+  the Blender MCP server). The script only touches its own
+  `CloseTheElevator_Models` collection, saves the `.blend`, renders a contact
+  sheet to `.cache/models_preview.png` and rewrites `src/assets/models.js`.
+  Models are authored facing −Y in Blender and exported into PlayCanvas space
+  `(x, z, -y)`; the game animates the six rigid parts (body, head, two arms,
+  two legs) in code.
+- **Music**: `npm run gen:music` runs `tools/gen-music.mjs`, which builds the
+  loop from oscillators and periodic noise in plain Node (no samples, no
+  network), checks the loop seam and rewrites `src/assets/music.js`.
+
+## The three Minit SDK calls that matter
+
+A Minit drop is one session: load → play → result. No title screen, no "tap to
+begin", no replay menu — the host owns both ends.
+
+| Call | When | Where |
+| --- | --- | --- |
+| `initializeSDK()` | once, at startup | `src/main.js` top |
+| `loadingDone()` | the first interactive frame is on screen | in the update handler |
+| `reportResult(score, { flavorText, userData: 'played' })` | once, when the run ends | `endGame()` |
+
+The tutorial uses `shouldShowTutorial()` and `createTutorialOverlay()` (finger
++ highlight only, no modal text). `flavorText` is a short session stat rendered
+by the host, and `userData: 'played'` retires the tutorial for returning
+players. `onViewableChange` pauses the timer and simulation when the game is
+not viewable. `sound`/`music` and `seed` are read from `getConfigValue`.
 
 ## Audio
 
-Identical to the other templates, and identically load-bearing — the repair is
-inline at the top of `index.html`. The app replaces every game's `AudioContext`
-with a subclass whose `destination` is a mute gain it owns, seeded at `0`, then
-states the real volume. Two defects can stop that landing (both DROP-8164): on
-iOS the volume message is thrown away by an opaque origin, and the volume is
-stated only once at document load, so a context created later is born into a
-`0` nobody chose. An explicit `0` is honoured; a `0` we were never addressed
-about is repaired after a real gesture.
-
-`npm run package` will not produce a ZIP for a silent build:
+The inline repair script at the top of `index.html` is the template's Minit app
+audio repair and is load-bearing — keep it before the bundle. `npm run package`
+will not produce a ZIP for a silent build:
 
 ```
 host never states a volume : 0.22650  (must be audible)
 host explicitly mutes      : 0.00000  (must be silent)
 ```
 
-## Two PlayCanvas gotchas this template already stepped in
+## Tools and configuration
 
-**The light type is a string.** `addComponent('light', { type: ... })` wants
-`'directional'`, not the `LIGHTTYPE_DIRECTIONAL` constant. Passing the enum
-leaves `light._type` invalid and the renderer throws inside its own light
-gathering, every frame:
+Everything in `tools/` needs **Node 22 or newer** and a Chromium-based browser.
+There is nothing else to install — the scripts use only Node built-ins.
 
-```
-TypeError: Cannot read properties of undefined (reading 'push')
-    at get splitLights
-    at collectDirectionalShadowLights
-```
+**The browser.** The audio gate drives a real browser over the DevTools
+protocol, so it needs one present. It takes the first that exists on disk
+(Google Chrome, Microsoft Edge, Chromium — Edge ships with Windows), or set
+`CHROME` to any Chromium build.
 
-The scene still draws — lit by ambient alone — so it looks like a lighting
-setup that needs tuning rather than an exception. Moving the light or raising
-its intensity changes nothing, and so does adding a second, correct light: the
-first one poisons the pass. Check the console before touching the values.
+**On Windows**, PowerShell often blocks `npm.ps1`; use `cmd` or call Node
+directly (`node tools/package.mjs`).
 
-**`new Application(...)` costs about 800 KB.** The all-in-one constructor
-registers every component system and resource handler that exists, none of
-which Rollup can then drop: 2.3 MB. Declaring only the systems the scene uses,
-via `AppBase` + `AppOptions`, builds the same game at 1.54 MB. The trade is
-that `createGraphicsDevice` is async, and top-level `await` is not available at
-the Safari 15 target — hence the `boot()` wrapper in `src/main.js`.
+## PlayCanvas gotchas worth knowing
 
-## Platform rules this template is built around
+- **The light type is a string.** `addComponent('light', { type: ... })` wants
+  `'omni'` / `'directional'` / `'spot'`, not the numeric enum.
+- **`Geometry` holds plain data.** In PlayCanvas 2.x set `geo.positions`,
+  `geo.normals`, `geo.uvs`, `geo.colors` (RGBA8 bytes for `Mesh.fromGeometry`)
+  and `geo.indices`, then `Mesh.fromGeometry(device, geo)`.
+- **Shared meshes need a reference.** `Mesh` is refcounted; meshes kept in a
+  cache must call `mesh.incRefCount()` or they are destroyed as soon as the
+  last entity using them is removed.
+- **Set child transforms with `setLocalPosition`** when the parent moves (the
+  landing groups slide up the shaft), and remember canvas textures upload
+  bottom-up unless created with `flipY: true`.
+- **Modular startup.** `createScene()` uses `AppBase` + `AppOptions` with only
+  the render, camera and light component systems, and no resource handlers.
 
-Most are enforced by `tools/check-meta.mjs` on every build.
+## Platform rules this game is built around
 
-- **Relative asset paths** (`base: './'`). Vite's default absolute `/assets/...`
-  resolves to nothing under the app's custom scheme and the page loads blank.
-- **No `crossorigin`** on the entry script — its CORS check cannot pass on an
-  opaque origin, and the script silently never runs.
-- **No network.** The forbidden-API sweep runs against `src/`, not the bundle:
-  PlayCanvas ships its own asset loader containing both `fetch` and
-  `XMLHttpRequest`, so grepping the bundle would fail every engine-based game
-  while proving nothing. `tools/verify-offline.mjs` measures what the running
-  game actually requests instead, and fails on anything off-origin.
-- **Touch only.** Pointer events throughout, tap targets past 44 px, no hover
-  and no keyboard.
-- **Portrait, any aspect ratio.** Nothing is hardcoded — the horizon and the
-  ball's side and ceiling limits are projected from the camera every frame,
-  because how much world fits on screen depends on the field of view, the
-  ball's distance and the viewport shape, not on a percentage.
-- **Size.** 1.54 MB, 553 KB zipped. Over the "well under 1 MB" guidance and far
-  under the 5 MB ceiling; a 3D engine costs what it costs.
+- **Relative asset paths** (`base: './'`), no `crossorigin` on the entry script.
+- **No network.** Nothing is fetched at runtime: models, textures and music are
+  generated or inlined into the bundle. `tools/verify-offline.mjs` loads the
+  built game and fails on any off-origin request.
+- **Touch only.** Pointer events throughout, Close button ≥112 px, no hover and
+  no keyboard requirement (Space/Enter also works on desktop as a bonus).
+- **Portrait, any aspect ratio.** The HUD is anchored to the viewport with
+  `clamp()` and safe-area insets; the camera's vertical FOV adapts so the
+  doorway, corridor and both flanking windows stay framed.
+- **Bundle size** ≈ 2.0 MB unzipped (≈ 750 KB zipped): PlayCanvas engine, SDK
+  and feedback font, 7 models, procedural textures and the inlined music loop.
