@@ -52,7 +52,7 @@ let scene = null;
 let finished = false;
 
 /* ---- HUD ----------------------------------------------------------------- */
-let shownSecond = 60;
+let shownSecond = 65;
 let lastBtnMode = '';
 let shakeTimer = 0;
 
@@ -248,7 +248,7 @@ async function boot() {
 		scene.setPaused(!viewable);
 	});
 
-	updateTimer(60);
+	updateTimer(65);
 	if (tutorial) scene.startTutorial(); else scene.startRun();
 
 	let ready = false;

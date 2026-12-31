@@ -202,6 +202,35 @@ function drawDoorSteel(ctx, rnd) {
 	ctx.fillRect(0, 57, 64, 7);
 }
 
+function drawDoorPlain(ctx, rnd) {
+	// brushed horizontal steel for the sliding door leaves (the slabs are cut
+	// into several pieces around the window, so the grain has to be uniform)
+	ctx.fillStyle = '#66747b';
+	ctx.fillRect(0, 0, 64, 64);
+	for (let y = 0; y < 64; y++) {
+		ctx.fillStyle = shade('#66747b', Math.floor(rnd() * 18) - 9);
+		ctx.fillRect(0, y, 64, 1);
+	}
+	for (let i = 0; i < 14; i++) {
+		const x = Math.floor(rnd() * 44), y = Math.floor(rnd() * 62);
+		ctx.fillStyle = rnd() > 0.4 ? 'rgba(32,38,42,0.45)' : 'rgba(170,182,188,0.3)';
+		ctx.fillRect(x, y, 8 + Math.floor(rnd() * 16), 1);
+	}
+	// grime gathering along the bottom, rust flecks
+	ctx.fillStyle = 'rgba(18,20,20,0.32)';
+	for (let y = 54; y < 64; y++) {
+		ctx.fillStyle = `rgba(18,20,20,${0.1 + (y - 54) * 0.045})`;
+		ctx.fillRect(0, y, 64, 1);
+	}
+	for (let i = 0; i < 10; i++) {
+		ctx.fillStyle = 'rgba(104,62,32,0.4)';
+		ctx.fillRect(Math.floor(rnd() * 60), 44 + Math.floor(rnd() * 18), 2 + Math.floor(rnd() * 3), 2 + Math.floor(rnd() * 4));
+	}
+	ctx.fillStyle = 'rgba(20,24,27,0.45)';
+	ctx.fillRect(0, 0, 2, 64);
+	ctx.fillRect(62, 0, 2, 64);
+}
+
 function drawElevFloor(ctx, rnd) {
 	ctx.fillStyle = '#2c2e33';
 	ctx.fillRect(0, 0, 64, 64);
@@ -762,6 +791,7 @@ export function createMaterials(device) {
 	/* ---- shared textures ---- */
 	const metalWallTex = makeTex(device, 64, 11, drawMetalWall, { name: 'metalWall' });
 	const doorTex = makeTex(device, 64, 13, drawDoorSteel, { name: 'door' });
+	const doorPlainTex = makeTex(device, 64, 14, drawDoorPlain, { name: 'doorPlain' });
 	const elevFloorTex = makeTex(device, 64, 17, drawElevFloor, { name: 'elevFloor' });
 	const ceilTex = makeTex(device, 64, 19, drawCeilPanel, { name: 'ceil' });
 	const concreteTex = makeTex(device, 64, 23, (c, r) => drawConcrete(c, r, '#5a5d62'), { name: 'concrete' });
@@ -781,6 +811,7 @@ export function createMaterials(device) {
 	add('metalLight', { color: [0.52, 0.58, 0.62] });
 	add('metalDark', { color: [0.11, 0.13, 0.15] });
 	add('doorSteel', { map: doorTex, color: [0.96, 0.98, 1.0] });
+	add('doorPlain', { map: doorPlainTex, color: [0.96, 0.98, 1.0] });
 	add('elevFloor', { map: elevFloorTex, tiling: [2.4, 2.2], color: [0.92, 0.92, 0.95] });
 	add('elevCeil', { map: ceilTex, tiling: [2.4, 2.2], color: [0.85, 0.88, 0.92] });
 	add('panel', { map: panelTex, color: [1, 1, 1] });
@@ -797,7 +828,7 @@ export function createMaterials(device) {
 		opacity: 0.55, blend: true, depthWrite: false,
 	});
 	add('bloodDecal', {
-		map: bloodTex, color: [0.95, 0.85, 0.85], alphaTest: 0.35, fog: true,
+		map: bloodTex, opacityMap: bloodTex, color: [0.95, 0.85, 0.85], alphaTest: 0.35, fog: true,
 	});
 	add('lampWarm', { unlit: true, color: [1.0, 0.72, 0.38] });
 	add('lampCool', { unlit: true, color: [0.78, 0.92, 1.0] });

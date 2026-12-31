@@ -1,6 +1,6 @@
 # Close the Elevator 🚪🧟
 
-A 1-minute, first-person PS1-style horror game for the
+A 1-minute-5-second, first-person PS1-style horror game for the
 [Minit Games](https://minit.studio) platform, built with the
 [PlayCanvas](https://playcanvas.com) engine and the official
 [`@minit-games/sdk`](https://www.npmjs.com/package/@minit-games/sdk).
@@ -10,8 +10,8 @@ a foggy corridor appears: **1–3 normal people** walk out of the fog toward you
 then **zombies** follow. Let the people in and tap the big red **Close** button
 before a monster reaches the doorway. A monster that gets inside takes one of
 your saved survivors with it and slams the door automatically. The lift drops
-to the floor below, and you go again. Save **10 people** before the **60
-seconds** run out — your score is simply how many people you saved (0–10).
+to the floor below, and you go again. Save **10 people** before the **1 minute
+5 seconds** run out — your score is simply how many people you saved (0–10).
 
 ```bash
 npm install
@@ -23,14 +23,19 @@ Upload `dist/close-the-elevator.zip` at [minit.studio](https://minit.studio).
 
 ## What is in the game
 
-- **Elevator cabin** — first-person view at the door, with a metal interior,
-  sliding steel doors, a live floor indicator and **flanking glass windows plus
-  long side-wall windows**. Outside the glass is a concrete shaft lobby; every
-  landing has glowing floor plates and monsters lurking at the glass.
+- **Elevator cabin** — first-person view at a wide (1.4 m × 2.3 m) sliding
+  steel door with **a tall glass window in each door leaf** (the only glass in
+  the cabin). Through the closed doors the player sees the corridor outside,
+  the monsters hammering on the glass after being shut out, and — as the lift
+  descends — the floor they are leaving sliding up past the windows while the
+  next corridor (with its hanging floor sign) slides in from below. The solid
+  metal walls carry grab rails, a live LED floor indicator sits above the door
+  and buttons/plates sit on the piers beside it.
 - **Five hand-built corridors**, picked at random (never the same twice in a
   row): *St. Jude's Ward* (hospital), *Maple Apartments*, *Parking P3*,
   *Blackwood Elementary* (school) and *Metro Line 9*. Each has its own
-  textures, props, lighting colour, flickering lights and fog.
+  textures, props, lighting colour, flickering lights, fog and a hanging
+  entrance sign showing the floor number on both halves.
 - **Seven Blender-built low-poly characters** — four survivors (office worker,
   nurse, grandma, kid) and three zombie-like monsters (walker, ghoul, brute).
 - **PS1 presentation** — rendered at 384 px tall with nearest-neighbour
@@ -44,9 +49,10 @@ Upload `dist/close-the-elevator.zip` at [minit.studio](https://minit.studio).
 - **Tutorial for first-time players** built around the first floor itself (no
   dialog): two people walk in, the Close button is locked until both are
   inside, then time freezes with a zombie standing in the corridor and the SDK
-  tutorial finger + highlight point at the Close button. Closing the door
-  completes the tutorial and the timed run starts on the floor below with a
-  fresh 0/10 counter.
+  tutorial finger + highlight point at the Close button. Closing the door locks
+  the zombie out — it runs up and hammers on the door windows while the lift
+  starts down — then the timed run starts on the floor below with a fresh 0/10
+  counter and a full 1:05 clock.
 
 ## Config values
 
@@ -73,7 +79,7 @@ actors never shift what a seed produces in the timed run.
 ```
 index.html              page shell, HUD + Close button, CRT overlay, inline audio repair
 src/main.js             SDK lifecycle, HUD, tutorial hint, scoring, input
-src/scene.js            PlayCanvas world: elevator, shaft landings, corridors, game state machine
+src/scene.js            PlayCanvas world: elevator, sliding corridors, game state machine
 src/characters.js       character factory + rigid-part animation
 src/textures.js         procedural canvas textures + materials for every surface and corridor
 src/rng.js              seeded RNG helpers
@@ -156,9 +162,13 @@ directly (`node tools/package.mjs`).
 - **Shared meshes need a reference.** `Mesh` is refcounted; meshes kept in a
   cache must call `mesh.incRefCount()` or they are destroyed as soon as the
   last entity using them is removed.
-- **Set child transforms with `setLocalPosition`** when the parent moves (the
-  landing groups slide up the shaft), and remember canvas textures upload
-  bottom-up unless created with `flipY: true`.
+- **Set child transforms with `setLocalPosition`** when the parent moves (whole
+  corridor groups slide past the doors during a descent), and remember canvas
+  textures upload bottom-up unless created with `flipY: true`.
+- **Cut-out decals need an opacity map.** A transparent canvas texture used
+  with `alphaTest` on `StandardMaterial` also needs `opacityMap` pointing at the
+  same texture (channel `'a'`), or alpha is ignored and the background renders
+  opaque.
 - **Modular startup.** `createScene()` uses `AppBase` + `AppOptions` with only
   the render, camera and light component systems, and no resource handlers.
 
@@ -172,6 +182,6 @@ directly (`node tools/package.mjs`).
   no keyboard requirement (Space/Enter also works on desktop as a bonus).
 - **Portrait, any aspect ratio.** The HUD is anchored to the viewport with
   `clamp()` and safe-area insets; the camera's vertical FOV adapts so the
-  doorway, corridor and both flanking windows stay framed.
+  doorway, corridor and both door windows stay framed.
 - **Bundle size** ≈ 2.0 MB unzipped (≈ 750 KB zipped): PlayCanvas engine, SDK
   and feedback font, 7 models, procedural textures and the inlined music loop.

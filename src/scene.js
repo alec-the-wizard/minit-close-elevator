@@ -32,14 +32,18 @@ const IN_Z = DOOR_Z + 0.22;      // a body counts as inside once its centre is h
 const STOP_Z = DOOR_Z - 0.62;    // where blocked monsters stop and hammer
 const CORRIDOR_LEN = 23.5;
 const CEIL_Y = 2.72;
-const FLOOR_H = 4.6;             // vertical distance between shaft landings
+const FLOOR_H = 4.6;             // how far a floor slides up past the doors per descent
 const HALF_W = 1.58;
-const DOOR_HALF = 0.53;
+const DOOR_HALF = 0.7;           // 1.40 m wide doorway
+const DOOR_TOP = 2.3;            // 2.30 m tall doorway
+const DOOR_PANEL_W = 0.72;
+const DOOR_TRAVEL = 0.71;
+const DOOR_CLOSED_X = 0.355;
 const CLOSE_TIME = 0.42;
 const OPEN_TIME = 0.4;
-const DESCEND_TIME = 1.15;
+const DESCEND_TIME = 1.2;
 const TUTORIAL_HOLD = 0.55;
-const RUN_SECONDS = 60;
+const RUN_SECONDS = 65;          // 1 minute 5 seconds
 const TARGET_SAVED = 10;
 const SPAWN_Z_PEOPLE = -17.5;
 const SPAWN_Z_MONSTER = -19.5;
@@ -272,63 +276,25 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 	addBox(cabin, 'skirtL', [-1.55, 0.06, 0.05], [0.06, 0.12, 3.1], mats.metalTrim);
 	addBox(cabin, 'skirtR', [1.55, 0.06, 0.05], [0.06, 0.12, 3.1], mats.metalTrim);
 
-	/* Front wall (z = DOOR_Z) with a 1.06 m doorway and two flanking windows.
-	   Wall pieces are quads so the metal texture keeps its panel proportions. */
+	/* Front wall (z = DOOR_Z): a wide doorway (1.40 m x 2.30 m) between two
+	   solid metal piers. The only glass in the cabin is set into the sliding
+	   door panels themselves -- one window per door leaf. Looking through a
+	   closed door, the player sees the corridor outside, the monsters they
+	   just shut out, and the floors sliding past as the lift descends. */
 	const FZ = DOOR_Z;
-	const DOOR_TOP = 2.12;
-	const WIN = { x0: 1.10, x1: 1.48, y0: 0.82, y1: 2.28 };
+	// header strip above the door
+	cabinWall('header', 0, (DOOR_TOP + CEIL_Y) / 2, FZ, DOOR_HALF * 2, CEIL_Y - DOOR_TOP, [0, 0, 0], 0.8);
 	for (const side of [-1, 1]) {
-		// header strip above the door
-		cabinWall(`header`, 0, (DOOR_TOP + CEIL_Y) / 2, FZ, DOOR_HALF * 2, CEIL_Y - DOOR_TOP, [0, 0, 0], 0.8);
-		// strip between door and window, full height (hides the parked door panel)
-		const innerX = side * (DOOR_HALF + WIN.x0) / 2;
-		cabinWall(`pierIn`, innerX, CEIL_Y / 2, FZ, WIN.x0 - DOOR_HALF, CEIL_Y, [0, 0, 0], 0.42);
-		// outer strip beside the window
-		cabinWall(`pierOut`, side * (WIN.x1 + HALF_W) / 2, CEIL_Y / 2, FZ, HALF_W - WIN.x1, CEIL_Y, [0, 0, 0], 0.1);
-		// below and above the window
-		cabinWall(`winBelow`, side * (WIN.x0 + WIN.x1) / 2, WIN.y0 / 2, FZ, WIN.x1 - WIN.x0, WIN.y0, [0, 0, 0], 0.4);
-		cabinWall(`winAbove`, side * (WIN.x0 + WIN.x1) / 2, (WIN.y1 + CEIL_Y) / 2, FZ, WIN.x1 - WIN.x0, CEIL_Y - WIN.y1, [0, 0, 0], 0.4);
-		// actual pane (slightly outside the wall plane)
-		quadE(cabin, 'glassF', mats.glass, WIN.x1 - WIN.x0, WIN.y1 - WIN.y0, 1, 1,
-			[side * (WIN.x0 + WIN.x1) / 2, (WIN.y0 + WIN.y1) / 2, FZ - 0.03], [0, 0, 0]);
-		// streaks of light on the glass
-		quadE(cabin, 'streakF', mats.glassStreak, 0.08, 0.9, 1, 1,
-			[side * (WIN.x0 + WIN.x1) / 2 - 0.06, 1.6, FZ - 0.02], [0, 0, 18 * side]);
-		// window frame
-		const fx = side * (WIN.x0 + WIN.x1) / 2, fw = WIN.x1 - WIN.x0, fh = WIN.y1 - WIN.y0;
-		addBox(cabin, 'winFrameT', [fx, WIN.y1 - 0.02, FZ - 0.01], [fw + 0.08, 0.06, 0.1], mats.metalLight);
-		addBox(cabin, 'winFrameB', [fx, WIN.y0 + 0.02, FZ - 0.01], [fw + 0.08, 0.06, 0.1], mats.metalLight);
-		addBox(cabin, 'winFrameL', [side * (WIN.x0 - 0.01), (WIN.y0 + WIN.y1) / 2, FZ - 0.01], [0.06, fh + 0.06, 0.1], mats.metalLight);
-		addBox(cabin, 'winFrameR', [side * (WIN.x1 + 0.01), (WIN.y0 + WIN.y1) / 2, FZ - 0.01], [0.06, fh + 0.06, 0.1], mats.metalLight);
-		addBox(cabin, 'winBar', [fx, 1.5, FZ - 0.01], [fw, 0.035, 0.07], mats.metalLight);
-
-		// side wall with a long window (z from -1.3 to 0.3, y 0.82..2.28)
+		// full-height pier beside the door; the parked door panel hides behind it
+		const pierW = HALF_W - DOOR_HALF;
+		cabinWall('pier', side * (DOOR_HALF + HALF_W) / 2, CEIL_Y / 2, FZ, pierW, CEIL_Y, [0, 0, 0], pierW / 1.35);
+		// solid metal side wall with a grab rail and a riveted seam
 		const SX = side * HALF_W;
-		const SZ0 = -1.3, SZ1 = 0.3;
-		const wy0 = 0.82, wy1 = 2.28;
-		const zMid = (SZ0 + SZ1) / 2, wLen = SZ1 - SZ0;
-		// below window
-		cabinWall(`sideBelow`, SX, wy0 / 2, zMid, wLen, wy0, [0, side > 0 ? -90 : 90, 0], 1.2);
-		// above window
-		cabinWall(`sideAbove`, SX, (wy1 + CEIL_Y) / 2, zMid, wLen, CEIL_Y - wy1, [0, side > 0 ? -90 : 90, 0], 1.2);
-		// front segment between front wall and window
-		cabinWall(`sideFront`, SX, CEIL_Y / 2, (FZ + SZ0) / 2, SZ0 - FZ, CEIL_Y, [0, side > 0 ? -90 : 90, 0], 0.2);
-		// rear segment behind the window
-		cabinWall(`sideRear`, SX, CEIL_Y / 2, (SZ1 + 1.6) / 2, 1.6 - SZ1, CEIL_Y, [0, side > 0 ? -90 : 90, 0], 0.8);
-		// side glass
-		quadE(cabin, 'glassS', mats.glass, wLen, wy1 - wy0, 1, 1,
-			[side * (HALF_W + 0.03), (wy0 + wy1) / 2, zMid], [0, side > 0 ? -90 : 90, 0]);
-		quadE(cabin, 'streakS', mats.glassStreak, 0.1, 1.0, 1, 1,
-			[side * (HALF_W + 0.02), 1.65, zMid - 0.2], [0, side > 0 ? -90 : 90, 22]);
-		addBox(cabin, 'sFrameT', [SX - side * 0.01, wy1 - 0.02, zMid], [0.1, 0.06, wLen + 0.08], mats.metalLight);
-		addBox(cabin, 'sFrameB', [SX - side * 0.01, wy0 + 0.02, zMid], [0.1, 0.06, wLen + 0.08], mats.metalLight);
-		addBox(cabin, 'sFrameF', [SX - side * 0.01, (wy0 + wy1) / 2, SZ0 - 0.02], [0.1, wy1 - wy0 + 0.06, 0.06], mats.metalLight);
-		addBox(cabin, 'sFrameR', [SX - side * 0.01, (wy0 + wy1) / 2, SZ1 + 0.02], [0.1, wy1 - wy0 + 0.06, 0.06], mats.metalLight);
-		addBox(cabin, 'sBar', [SX - side * 0.01, 1.5, zMid], [0.07, 0.035, wLen], mats.metalLight);
-		// grab rail under the side window
-		addCyl(cabin, 'rail', [side * (HALF_W - 0.09), 0.74, zMid + 0.25], 0.045, 2.1, mats.metalLight, [90, 0, 0]);
-		addBox(cabin, 'railM1', [side * (HALF_W - 0.04), 0.74, zMid - 0.55], [0.1, 0.05, 0.05], mats.metalTrim);
-		addBox(cabin, 'railM2', [side * (HALF_W - 0.04), 0.74, zMid + 1.05], [0.1, 0.05, 0.05], mats.metalTrim);
+		cabinWall('sideWall', SX, CEIL_Y / 2, 0.05, 3.1, CEIL_Y, [0, side > 0 ? -90 : 90, 0], 2.3);
+		addCyl(cabin, 'rail', [side * (HALF_W - 0.09), 0.98, 0.05], 0.045, 2.4, mats.metalLight, [90, 0, 0]);
+		addBox(cabin, 'railM1', [side * (HALF_W - 0.04), 0.98, -0.8], [0.1, 0.05, 0.05], mats.metalTrim);
+		addBox(cabin, 'railM2', [side * (HALF_W - 0.04), 0.98, 0.9], [0.1, 0.05, 0.05], mats.metalTrim);
+		addBox(cabin, 'wallSeam', [side * (HALF_W - 0.012), 1.36, 0.05], [0.025, CEIL_Y - 0.24, 0.06], mats.metalTrim);
 	}
 
 	// door jamb + lintel frames
@@ -338,10 +304,12 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 	// dark threshold strip
 	addBox(cabin, 'threshold', [0, 0.012, DOOR_Z - 0.04], [DOOR_HALF * 2, 0.024, 0.2], mats.metalTrim);
 	// corridor floor continues from the threshold
-	// button panel on the right pier
-	addQuad(cabin, 'btnPanel', quad(0.17, 0.34, 1, 1), mats.panel, [0.83, 1.32, DOOR_Z + 0.01], [0, 0, 0]);
-	// button panel on the left pier: a scratched warning plate
-	addQuad(cabin, 'warnPlate', quad(0.26, 0.2, 1, 1), mats.sign_danger, [-0.83, 1.55, DOOR_Z + 0.01], [0, 0, 0]);
+	// button panel on the right pier, plates on both piers
+	addQuad(cabin, 'btnPanel', quad(0.17, 0.34, 1, 1), mats.panel, [1.1, 1.3, DOOR_Z + 0.01], [0, 0, 0]);
+	addQuad(cabin, 'noExitPlate', quad(0.28, 0.125, 1, 1), mats.sign_noexit, [1.1, 1.72, DOOR_Z + 0.01], [0, 0, 0]);
+	addQuad(cabin, 'warnPlate', quad(0.26, 0.2, 1, 1), mats.sign_danger, [-1.1, 1.55, DOOR_Z + 0.01], [0, 0, 0]);
+	addBox(cabin, 'pierSeamL', [-0.985, 1.36, DOOR_Z + 0.012], [0.03, CEIL_Y - 0.24, 0.025], mats.metalTrim);
+	addBox(cabin, 'pierSeamR', [0.985, 1.36, DOOR_Z + 0.012], [0.03, CEIL_Y - 0.24, 0.025], mats.metalTrim);
 
 	// floor indicator above the door (dynamic canvas texture)
 	const indicatorCanvas = paintCanvas(128, 48, 5, (ctx) => {
@@ -354,8 +322,8 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 	indicatorMat.diffuseMap = indicatorTex;
 	indicatorMat.useFog = true;
 	indicatorMat.update();
-	addBox(cabin, 'indicatorFrame', [0, 2.4, DOOR_Z + 0.012], [0.8, 0.3, 0.05], mats.metalTrim);
-	addQuad(cabin, 'indicator', quad(0.7, 0.24, 1, 1), indicatorMat, [0, 2.4, DOOR_Z + 0.045], [0, 0, 0]);
+	addBox(cabin, 'indicatorFrame', [0, 2.54, DOOR_Z + 0.012], [0.78, 0.25, 0.05], mats.metalTrim);
+	addQuad(cabin, 'indicator', quad(0.68, 0.2, 1, 1), indicatorMat, [0, 2.54, DOOR_Z + 0.045], [0, 0, 0]);
 	function setIndicator(label) {
 		const ctx = indicatorCanvas.getContext('2d');
 		ctx.fillStyle = '#07100f'; ctx.fillRect(0, 0, 128, 48);
@@ -373,13 +341,46 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 	addBox(cabin, 'ceilLampFrame', [0, CEIL_Y - 0.035, -0.1], [1.04, 0.05, 0.62], mats.metalTrim);
 	addBox(cabin, 'ceilLamp', [0, CEIL_Y - 0.065, -0.1], [0.9, 0.035, 0.48], mats.lampGreen);
 
-	// sliding door panels
-	const doorL = addBox(cabin, 'doorL', [-0.2675, DOOR_TOP / 2, PANEL_Z], [0.55, DOOR_TOP, 0.06], mats.doorSteel);
-	const doorR = addBox(cabin, 'doorR', [0.2675, DOOR_TOP / 2, PANEL_Z], [0.55, DOOR_TOP, 0.06], mats.doorSteel);
+	/* Sliding door panels. Each leaf is four steel slabs around a real window
+	   opening (not a painted pane), so the corridor outside stays visible
+	   through the glass when the doors are shut. The windows sit toward the
+	   centre seam, giving two tall panes side by side that frame whoever -- or
+	   whatever -- is standing at the door. */
+	function buildDoorPanel(side) {
+		const g = new Entity(side > 0 ? 'doorR' : 'doorL');
+		cabin.addChild(g);
+		const halfW = DOOR_PANEL_W / 2;
+		// local window rectangle: a tall pane reaching almost to the centre
+		// seam, so the two panes sit side by side with only a slim mullion
+		// between them and frame whoever is standing right at the doors.
+		const wx0 = side > 0 ? -0.345 : -0.12;
+		const wx1 = side > 0 ? 0.12 : 0.345;
+		const wy0 = 1.0, wy1 = 2.06;
+		const wcx = (wx0 + wx1) / 2, wcy = (wy0 + wy1) / 2, ww = wx1 - wx0, wh = wy1 - wy0;
+		// slab pieces around the window
+		addBox(g, 'pBottom', [0, wy0 / 2, 0], [DOOR_PANEL_W, wy0, 0.06], mats.doorPlain);
+		addBox(g, 'pTop', [0, (wy1 + DOOR_TOP) / 2, 0], [DOOR_PANEL_W, DOOR_TOP - wy1, 0.06], mats.doorPlain);
+		addBox(g, 'pInner', [(wx0 - halfW) / 2, wcy, 0], [wx0 + halfW, wh, 0.06], mats.doorPlain);
+		addBox(g, 'pOuter', [(wx1 + halfW) / 2, wcy, 0], [halfW - wx1, wh, 0.06], mats.doorPlain);
+		// window frame, glass and a diagonal reflection
+		addBox(g, 'wFrameT', [wcx, wy1 + 0.012, 0], [ww + 0.1, 0.055, 0.115], mats.metalLight);
+		addBox(g, 'wFrameB', [wcx, wy0 - 0.012, 0], [ww + 0.1, 0.055, 0.115], mats.metalLight);
+		addBox(g, 'wFrameL', [wx0 - 0.014, wcy, 0], [0.05, wh + 0.07, 0.115], mats.metalLight);
+		addBox(g, 'wFrameR', [wx1 + 0.014, wcy, 0], [0.05, wh + 0.07, 0.115], mats.metalLight);
+		quadE(g, 'wGlass', mats.glass, ww, wh, 1, 1, [wcx, wcy, -0.004], [0, 0, 0]);
+		quadE(g, 'wStreak', mats.glassStreak, 0.07, wh * 0.74, 1, 1, [wcx - 0.05, wcy + 0.02, 0.003], [0, 0, 16]);
+		// kick plate and a scuffed edge strip below the glass
+		addBox(g, 'pKick', [0, 0.17, 0.032], [DOOR_PANEL_W - 0.09, 0.2, 0.012], mats.metalLight);
+		// old smear on the outer stile of the right-hand leaf
+		if (side > 0) quadE(g, 'pBlood', mats.bloodDecal, 0.16, 0.42, 1, 1, [0.255, 0.72, 0.034], [0, 0, 0]);
+		return g;
+	}
+	const doorL = buildDoorPanel(-1);
+	const doorR = buildDoorPanel(1);
 	function setDoorOpen(open) {
-		const off = 0.2675 + 0.5375 * open;
-		doorL.setLocalPosition(-off, DOOR_TOP / 2, PANEL_Z);
-		doorR.setLocalPosition(off, DOOR_TOP / 2, PANEL_Z);
+		const off = DOOR_CLOSED_X + DOOR_TRAVEL * open;
+		doorL.setLocalPosition(-off, 0, PANEL_Z);
+		doorR.setLocalPosition(off, 0, PANEL_Z);
 	}
 	setDoorOpen(0);
 
@@ -388,39 +389,72 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 	   ====================================================================== */
 	const corridors = {};
 	const fogCardsByTheme = {};
+	const floorLabels = {};
 	for (const id of THEME_IDS) {
 		const g = new Entity(`corridor_${id}`);
 		g.enabled = false;
 		app.root.addChild(g);
 		corridors[id] = g;
 		fogCardsByTheme[id] = [];
+		// Each corridor hangs a wide floor sign over its entrance. The label is
+		// printed on both halves (one per door pane), so through the closed
+		// doors the player can watch it slide past as the lift changes floors.
+		const canvas = paintCanvas(256, 40, 21, (ctx) => { ctx.fillStyle = '#0c0f0f'; ctx.fillRect(0, 0, 256, 40); });
+		const tex = makeTexture(device, canvas, { repeat: false, name: `floorSign_${id}` });
+		const m = new StandardMaterial();
+		m.useLighting = false;
+		m.diffuse = new Color(1, 1, 1);
+		m.diffuseMap = tex;
+		m.useFog = true;
+		m.update();
+		floorLabels[id] = { canvas, tex, material: m, text: null };
+	}
+	function updateCorridorLabel(themeId, label) {
+		const L = floorLabels[themeId];
+		if (L.text === label) return;
+		L.text = label;
+		const ctx = L.canvas.getContext('2d');
+		const w = 256, h = 40;
+		ctx.fillStyle = '#0b0e0e'; ctx.fillRect(0, 0, w, h);
+		ctx.fillStyle = '#33291a'; ctx.fillRect(0, 0, w, 3); ctx.fillRect(0, h - 3, w, 3);
+		ctx.fillRect(0, 0, 3, h); ctx.fillRect(w - 3, 0, 3, h);
+		ctx.fillRect(126, 4, 4, h - 8);                 // centre divider between panes
+		ctx.font = 'bold 25px "Courier New", monospace';
+		ctx.textBaseline = 'middle';
+		ctx.fillStyle = '#e2b23c';
+		ctx.textAlign = 'left';
+		ctx.fillText(`< ${label}`, 16, 22);
+		ctx.textAlign = 'right';
+		ctx.fillText(`${label} >`, w - 16, 22);
+		// LED scanlines
+		ctx.fillStyle = 'rgba(0,0,0,0.25)';
+		for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+		L.tex.setSource(L.canvas);
 	}
 
 	const MID_Z = DOOR_Z - CORRIDOR_LEN / 2;
 
-	/* The corridor walls start a little way in front of the elevator (at
-	   VEST_Z), leaving a short open vestibule on each side of the doorway.
-	   That gap is what the flanking windows look into: the waiting monsters
-	   stand in it, in front of the lobby's back wall. From inside the cabin
-	   the doorway only reveals the corridor proper, which still reads as a
-	   single enclosed tube. */
-	const VEST_Z = -3.0;
-	const WALL_LEN = VEST_Z - (DOOR_Z - CORRIDOR_LEN);
-	const WALL_MID_Z = (VEST_Z + DOOR_Z - CORRIDOR_LEN) / 2;
-
 	function buildShell(g, id) {
 		const tm = mats.themes[id];
 		quadE(g, 'floor', tm.floor, 2.8, CORRIDOR_LEN, 2, 15, [0, 0.004, MID_Z], [-90, 0, 0]);
-		quadE(g, 'ceil', tm.ceil, 2.8, WALL_LEN, 2, 14, [0, CEIL_Y, WALL_MID_Z], [90, 0, 0]);
-		quadE(g, 'wallL', tm.wall, WALL_LEN, CEIL_Y, 14, 1, [-1.4, CEIL_Y / 2, WALL_MID_Z], [0, 90, 0]);
-		quadE(g, 'wallR', tm.wall, WALL_LEN, CEIL_Y, 14, 1, [1.4, CEIL_Y / 2, WALL_MID_Z], [0, -90, 0]);
+		// slab undersides so floors read as solid when they slide past the doors
+		quadE(g, 'floorUnder', mats.concreteDark, 2.8, CORRIDOR_LEN, 2, 12, [0, -0.012, MID_Z], [90, 0, 0]);
+		quadE(g, 'ceil', tm.ceil, 2.8, CORRIDOR_LEN, 2, 15, [0, CEIL_Y, MID_Z], [90, 0, 0]);
+		quadE(g, 'ceilTop', mats.concreteDark, 2.8, CORRIDOR_LEN, 2, 12, [0, CEIL_Y + 0.012, MID_Z], [-90, 0, 0]);
+		quadE(g, 'wallL', tm.wall, CORRIDOR_LEN, CEIL_Y, 15, 1, [-1.4, CEIL_Y / 2, MID_Z], [0, 90, 0]);
+		quadE(g, 'wallR', tm.wall, CORRIDOR_LEN, CEIL_Y, 15, 1, [1.4, CEIL_Y / 2, MID_Z], [0, -90, 0]);
 		quadE(g, 'end', mats.void, 3.4, 3.4, 1, 1, [0, 1.5, DOOR_Z - CORRIDOR_LEN - 0.1], [0, 0, 0]);
-		addBox(g, 'baseL', [-1.37, 0.065, WALL_MID_Z], [0.06, 0.13, WALL_LEN], mats.rubber);
-		addBox(g, 'baseR', [1.37, 0.065, WALL_MID_Z], [0.06, 0.13, WALL_LEN], mats.rubber);
+		// hanging floor sign at the corridor mouth, facing the elevator
+		addBox(g, 'floorSignBack', [0, 2.13, -3.19], [2.42, 0.44, 0.05], mats.metalTrim);
+		quadE(g, 'floorSign', floorLabels[id].material, 2.3, 0.36, 1, 1, [0, 2.13, -3.16], [0, 0, 0]);
+		addBox(g, 'signRodL', [-0.95, 2.52, -3.19], [0.04, 0.4, 0.04], mats.metalTrim);
+		addBox(g, 'signRodR', [0.95, 2.52, -3.19], [0.04, 0.4, 0.04], mats.metalTrim);
+		addBox(g, 'baseL', [-1.37, 0.065, MID_Z], [0.06, 0.13, CORRIDOR_LEN], mats.rubber);
+		addBox(g, 'baseR', [1.37, 0.065, MID_Z], [0.06, 0.13, CORRIDOR_LEN], mats.rubber);
 		// fog banks near the far end
 		const cards = [
-			[-9.2, 0.25, 2.25, 1.5, 0.8], [-10.6, -0.15, 3.0, 3.2, 1.35], [-13.4, 0.18, 3.1, 3.3, 1.35],
-			[-16.2, -0.05, 3.2, 3.4, 1.4], [-18.6, 0.1, 3.2, 3.4, 1.4],
+			[-9.8, 0.25, 2.25, 1.5, 0.8], [-11.0, -0.15, 3.0, 3.2, 1.35], [-13.6, 0.18, 3.1, 3.3, 1.35],
+			[-16.4, -0.05, 3.2, 3.4, 1.4], [-18.8, 0.1, 3.2, 3.4, 1.4],
 		];
 		for (const [z, x, w, h, y] of cards) {
 			const e = quadE(g, 'fogCard', mats.fogCard, w, h, 1, 1, [x, y, z], [0, 0, 0]);
@@ -720,99 +754,7 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 		addBlood(g, -1.385, 1.25, -6.6, 0.95, 0.95, 90);
 	}
 
-	/* ======================================================================
-	   SHAFT LANDINGS (lobby outside the windows)
-	   ====================================================================== */
-	function createLanding() {
-		const group = new Entity('landing');
-		app.root.addChild(group);
-		// floor slab & ceiling
-		addBox(group, 'lobbyFloor', [0, -0.16, -1.2], [9.2, 0.3, 6.2], mats.concreteDark);
-		quadE(group, 'lobbyCeil', mats.concreteDark, 9.2, 6.2, 4, 3, [0, 3.0, -1.2], [90, 0, 0]);
-		// back wall (z=-4.3) with a gap where the corridor passes through
-		quadE(group, 'backL', mats.concrete, 3.1, 3.05, 1.5, 1.5, [-2.95, 1.5, -4.3], [0, 0, 0]);
-		quadE(group, 'backR', mats.concrete, 3.1, 3.05, 1.5, 1.5, [2.95, 1.5, -4.3], [0, 0, 0]);
-		// side walls at x = +-4.55
-		quadE(group, 'sideL', mats.concrete, 6.3, 3.05, 3, 1.5, [-4.55, 1.5, -1.15], [0, 90, 0]);
-		quadE(group, 'sideR', mats.concrete, 6.3, 3.05, 3, 1.5, [4.55, 1.5, -1.15], [0, -90, 0]);
-		// hazard skirting along the back wall corners
-		quadE(group, 'lobbyHazL', mats.hazard, 2.6, 0.32, 2.4, 1, [-2.95, 0.3, -4.24], [0, 0, 0]);
-		quadE(group, 'lobbyHazR', mats.hazard, 2.6, 0.32, 2.4, 1, [2.95, 0.3, -4.24], [0, 0, 0]);
-		// red cage lamps in the corners
-		for (const [lx, lz] of [[-3.7, -4.22], [3.7, -4.22]]) {
-			addBox(group, 'lobbyLamp', [lx, 2.45, lz], [0.26, 0.18, 0.1], mats.lampRed);
-			addBox(group, 'lobbyLampCap', [lx, 2.58, lz], [0.34, 0.06, 0.14], mats.metalTrim);
-			addBox(group, 'lobbyLampArm', [lx, 2.72, lz - 0.04], [0.08, 0.24, 0.08], mats.metalTrim);
-		}
-		// dripping pipework on the back wall corners
-		addCyl(group, 'lobbyPipeL', [-3.9, 1.5, -4.2], 0.12, 3.0, mats.metalLight);
-		addCyl(group, 'lobbyPipeR', [3.9, 1.5, -4.2], 0.12, 3.0, mats.metalLight);
-		// big floor number plates (4 copies of one dynamic canvas)
-		const canvas = paintCanvas(128, 64, 77, (ctx) => { ctx.fillStyle = '#1c2222'; ctx.fillRect(0, 0, 128, 64); });
-		const tex = makeTexture(device, canvas, { repeat: false, name: 'landingSign' });
-		const signMat = new StandardMaterial();
-		signMat.useLighting = false;
-		signMat.diffuse = new Color(1, 1, 1);
-		signMat.diffuseMap = tex;
-		signMat.useFog = true;
-		signMat.update();
-		addQuad(group, 'signBackL', quad(0.98, 0.52, 1, 1), signMat, [-2.72, 1.78, -4.26], [0, 0, 0]);
-		addQuad(group, 'signBackR', quad(0.98, 0.52, 1, 1), signMat, [2.72, 1.78, -4.26], [0, 0, 0]);
-		addQuad(group, 'signSideL', quad(0.98, 0.52, 1, 1), signMat, [-4.51, 1.78, -3.1], [0, 90, 0]);
-		addQuad(group, 'signSideR', quad(0.98, 0.52, 1, 1), signMat, [4.51, 1.78, -3.1], [0, -90, 0]);
-		return { group, canvas, tex, decor: [], label: null };
-	}
-	const landings = [createLanding(), createLanding()];
-	let curLanding = landings[0];
-	let nextLanding = landings[1];
-	nextLanding.group.enabled = false;
-	nextLanding.group.setPosition(0, FLOOR_H, 0);
-
 	function floorLabelFor(index) { return index === 0 ? 'T' : `B${index}`; }
-
-	function populateLanding(landing, floorIndex) {
-		const label = floorLabelFor(floorIndex);
-		if (landing.label !== label) {
-			landing.label = label;
-			const ctx = landing.canvas.getContext('2d');
-			ctx.fillStyle = '#1b2222';
-			ctx.fillRect(0, 0, 128, 64);
-			ctx.fillStyle = '#0c1011';
-			ctx.fillRect(0, 0, 128, 4); ctx.fillRect(0, 60, 128, 4);
-			ctx.fillRect(0, 0, 4, 64); ctx.fillRect(124, 0, 4, 64);
-			// chipped paint speckle
-			ctx.fillStyle = 'rgba(0,0,0,0.25)';
-			for (let i = 0; i < 40; i++) {
-				const x = (i * 37 + floorIndex * 13) % 124, y = (i * 53 + 7) % 56;
-				ctx.fillRect(x, y + 4, 2 + (i % 3), 1);
-			}
-			ctx.fillStyle = '#d9d2b6';
-			ctx.font = 'bold 44px "Courier New", monospace';
-			ctx.textAlign = 'center';
-			ctx.textBaseline = 'middle';
-			ctx.fillText(label, 64, 35);
-			ctx.fillStyle = 'rgba(217,210,182,0.35)';
-			ctx.fillRect(24, 54, 80, 2);
-			landing.tex.setSource(landing.canvas);
-		}
-		// decor monsters lurking outside the glass, deterministic per floor
-		for (const d of landing.decor) { if (d.char.entity.parent) d.char.entity.destroy(); }
-		landing.decor = [];
-		const r = createRng(hashInt(seed, floorIndex * 97 + 13));
-		const keys = rngPickMany(r, MONSTER_KEYS, 2);
-		const slots = [
-			{ x: -1.8, z: -2.68, yaw: deg(Math.atan2(1.8, 2.68 + CAM_Z)), key: keys[0], always: true },
-			{ x: 1.8, z: -2.68, yaw: -deg(Math.atan2(1.8, 2.68 + CAM_Z)), key: keys[1], always: false },
-		];
-		for (const s of slots) {
-			if (!s.always && r() > 0.78) continue;
-			const char = charLib.spawn(s.key, { parent: landing.group, mode: 'lurk', phase: r() * 6 });
-			// Local space: the landing group itself slides up and down the shaft.
-			char.entity.setLocalPosition(s.x, 0.0, s.z);
-			char.entity.setLocalEulerAngles(0, s.yaw, 0);
-			landing.decor.push({ char, x: s.x, z: s.z, yaw: s.yaw });
-		}
-	}
 
 	/* ======================================================================
 	   GAME STATE
@@ -827,29 +769,34 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 		running: false, paused: false, frozen: false, ending: null,
 	};
 	const sim = {
-		time: 0, floorIndex: 1, prevTheme: null, theme: TUTORIAL_THEME,
+		time: 0, floorIndex: 1, prevTheme: null, theme: TUTORIAL_THEME, pendingTheme: null,
 		doorOpen: 0, openT: 0, closeT: 0, holdT: 0, holdDur: 0.3, closeStartOpen: 1,
-		closeReason: null, holdFor: null, descentT: 0, floorTime: 0,
+		closeReason: null, descentT: 0, lift: 0, lookSwitched: false, floorTime: 0,
 		shake: 0, hitFlash: 0, pendingRunStart: false, tutorialStage: 'idle',
 		floorSaved: 0, floorLost: false, losses: 0, floorsCleared: 0, finished: false,
 	};
 	let actors = [];           // every spawned corridor / inside character
 	let spawnQueue = [];
 	const spotTaken = new Array(INSIDE_SPOTS.length).fill(null);
-	let activeFogCards = [];
 
-	function startFloor() {
-		// pick the corridor
-		let themeId;
-		if (state.tutorial) {
-			themeId = TUTORIAL_THEME;
-		} else {
-			let idx = Math.floor(runRng() * THEME_IDS.length);
-			const prevIdx = THEME_IDS.indexOf(sim.prevTheme);
-			if (idx === prevIdx) idx = (idx + 1 + Math.floor(runRng() * (THEME_IDS.length - 1))) % THEME_IDS.length;
-			themeId = THEME_IDS[idx];
-			sim.prevTheme = themeId;
-		}
+	/** Pick the next floor's corridor: random, never the same as the last one. */
+	function pickNextTheme() {
+		let idx = Math.floor(runRng() * THEME_IDS.length);
+		const prevIdx = THEME_IDS.indexOf(sim.prevTheme);
+		if (idx === prevIdx) idx = (idx + 1 + Math.floor(runRng() * (THEME_IDS.length - 1))) % THEME_IDS.length;
+		const themeId = THEME_IDS[idx];
+		sim.prevTheme = themeId;
+		return themeId;
+	}
+
+	function startFloor(themeIdOverride = null) {
+		// The tutorial always uses its own floor. Run floors are chosen when
+		// the previous descent begins (so the coming corridor can be slid in
+		// from below); starting the run directly picks the first one here.
+		const themeId = themeIdOverride || (state.tutorial ? TUTORIAL_THEME : pickNextTheme());
+		sim.prevTheme = themeId;
+		corridors[themeId].setPosition(0, 0, 0);
+		updateCorridorLabel(themeId, floorLabelFor(sim.floorIndex));
 		applyTheme(themeId);
 		sim.floorTime = 0;
 		sim.floorSaved = 0;
@@ -901,8 +848,8 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 		return q;
 	}
 
-	function applyTheme(themeId) {
-		sim.theme = themeId;
+	/** Fog, ambient, corridor lights and fog-bank colour for a theme. */
+	function applyThemeLook(themeId) {
 		const T = THEMES[themeId];
 		app.scene.fog.color = new Color(T.fog.color[0], T.fog.color[1], T.fog.color[2]);
 		app.scene.fog.start = T.fog.start;
@@ -919,8 +866,12 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 		}
 		mats.fogCard.diffuse = new Color(T.fogCard[0], T.fogCard[1], T.fogCard[2]);
 		mats.fogCard.update();
+	}
+
+	function applyTheme(themeId) {
+		sim.theme = themeId;
+		applyThemeLook(themeId);
 		for (const id of THEME_IDS) corridors[id].enabled = (id === themeId);
-		activeFogCards = fogCardsByTheme[themeId];
 	}
 
 	/* ---- actors ----------------------------------------------------------- */
@@ -963,6 +914,14 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 	function clearAllActors() {
 		for (const a of actors) despawnActor(a);
 		actors = [];
+		spotTaken.fill(null);
+	}
+
+	function clearInsideActors() {
+		for (const a of actors) {
+			if (a.state === 'inside' || a.state === 'entering') despawnActor(a);
+		}
+		actors = actors.filter((a) => a.alive);
 		spotTaken.fill(null);
 	}
 
@@ -1113,10 +1072,12 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 			return;
 		}
 		if (state.tutorial) {
-			// tutorial floor complete: clear the example passengers and start the run below
+			// tutorial floor complete: the example passengers leave with the
+			// practice floor (the shut-out monster stays at the glass until the
+			// lift has passed it) and the run starts on the floor below
 			emit('onTutorialDone');
 			state.tutorial = false;
-			clearAllActors();
+			clearInsideActors();
 			state.saved = 0;
 			sim.floorSaved = 0;
 			sim.floorLost = false;
@@ -1135,36 +1096,47 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 		state.closeEnabled = false;
 		state.locked = true;
 		sim.descentT = 0;
+		sim.lift = 0;
+		sim.lookSwitched = false;
 		if (state.frozen) { state.frozen = false; emit('onTutorialHint', false); }
-		// corridor actors disappear with the floor they were on
+		// The monster that got inside is gone. Everyone still outside -- the
+		// monsters hammering on the glass, anyone left behind -- belongs to the
+		// floor being left, so they ride up past the door windows with it.
 		for (const a of actors) {
-			if (a.state !== 'inside' && a.state !== 'entering') despawnActor(a);
+			if (a.state === 'attacking') despawnActor(a);
 		}
 		actors = actors.filter((a) => a.alive);
-		if (corridors[sim.theme]) corridors[sim.theme].enabled = false;
-		// get the next landing ready one floor below
-		populateLanding(nextLanding, sim.floorIndex + 1);
-		nextLanding.group.setPosition(0, -FLOOR_H, 0);
-		nextLanding.group.enabled = true;
+		// get the next floor's corridor ready one storey below
+		sim.pendingTheme = pickNextTheme();
+		corridors[sim.pendingTheme].setPosition(0, -FLOOR_H, 0);
+		corridors[sim.pendingTheme].enabled = true;
+		updateCorridorLabel(sim.pendingTheme, floorLabelFor(sim.floorIndex + 1));
 		emit('onSfx', 'descent');
 	}
 
 	function arriveNextFloor() {
-		curLanding.group.setPosition(0, FLOOR_H, 0);
-		curLanding.group.enabled = false;
-		const tmp = curLanding; curLanding = nextLanding; nextLanding = tmp;
-		curLanding.group.setPosition(0, 0, 0);
+		const nextTheme = sim.pendingTheme;
+		sim.lift = 0;
+		sim.pendingTheme = null;
+		// park the floor we just left out of sight
+		corridors[sim.theme].setPosition(0, 0, 0);
+		corridors[sim.theme].enabled = false;
+		// whoever was left on the floor above stays behind
+		for (const a of actors) {
+			if (a.alive && a.state !== 'inside' && a.state !== 'entering') despawnActor(a);
+		}
+		actors = actors.filter((a) => a.alive);
 		sim.floorIndex++;
 		if (sim.pendingRunStart) {
 			sim.pendingRunStart = false;
 			state.running = true;
 			state.remaining = RUN_SECONDS;
-			// inside passengers from the previous floor left with it
+			// inside passengers from the practice floor stay behind too
 			clearAllActors();
 			state.saved = 0;
 			emit('onSaved', 0, 0);
 		}
-		startFloor();
+		startFloor(nextTheme);
 		emit('onSfx', 'ding');
 	}
 
@@ -1226,15 +1198,13 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 		state.frozen = false;
 		state.ending = null;
 		state.locked = true;
-		populateLanding(curLanding, 0);
-		curLanding.group.setPosition(0, 0, 0);
-		curLanding.group.enabled = true;
 		startFloor();
 	}
 
 	function startRun() {
 		clearAllActors();
 		sim.floorIndex = 1;
+		sim.prevTheme = null;
 		state.tutorial = false;
 		state.running = true;
 		state.remaining = RUN_SECONDS;
@@ -1243,15 +1213,15 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 		state.ending = null;
 		state.locked = true;
 		sim.pendingRunStart = false;
-		populateLanding(curLanding, 1);
-		curLanding.group.setPosition(0, 0, 0);
-		curLanding.group.enabled = true;
 		startFloor();
 	}
 
 	/* ---- per-frame simulation -------------------------------------------- */
 	function placeActor(a) {
-		a.char.entity.setPosition(a.x, 0, a.z);
+		// During a descent anything still in the corridor (monsters banging on
+		// the closed doors, people left behind) rises with the floor it is on.
+		const outside = a.state === 'corridor' || a.state === 'lunge' || a.state === 'bang' || a.state === 'left';
+		a.char.entity.setPosition(a.x, outside ? sim.lift : 0, a.z);
 		a.char.entity.setEulerAngles(0, a.yaw, 0);
 		a.char.update(sim.time);
 	}
@@ -1282,7 +1252,7 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 			} else if (a.state === 'bang') {
 				if (sim.time >= a.bangSfxAt) {
 					a.bangSfxAt = sim.time + 0.38;
-					emit('onSfx', 'bang');
+					if (state.phase !== 'descent') emit('onSfx', 'bang');
 				}
 				placeActor(a);
 			} else if (a.state === 'left') {
@@ -1350,11 +1320,20 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 			sim.holdT += dt;
 			if (sim.holdT >= sim.holdDur) afterHold();
 		} else if (state.phase === 'descent') {
+			// The cabin stays put; the floors slide upwards past the door glass.
 			sim.descentT += dt / DESCEND_TIME;
 			const k = smooth(Math.min(1, sim.descentT));
 			const lift = k * FLOOR_H;
-			curLanding.group.setPosition(0, lift, 0);
-			nextLanding.group.setPosition(0, -FLOOR_H + lift, 0);
+			sim.lift = lift;
+			corridors[sim.theme].setPosition(0, lift, 0);
+			if (sim.pendingTheme) corridors[sim.pendingTheme].setPosition(0, -FLOOR_H + lift, 0);
+			// Swap the lighting and fog to the arriving floor while the windows
+			// are looking at the dark gap between storeys, so the new corridor
+			// slides in already dressed for its own theme.
+			if (!sim.lookSwitched && k >= 0.5 && sim.pendingTheme) {
+				sim.lookSwitched = true;
+				applyThemeLook(sim.pendingTheme);
+			}
 			if (sim.descentT >= 1) arriveNextFloor();
 		}
 	}
@@ -1398,16 +1377,12 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 			const b = L.base;
 			L.entity.light.intensity = b.intensity * flicker(sim.time, b.flicker, b.seed);
 		}
-		for (let i = 0; i < activeFogCards.length; i++) {
-			const c = activeFogCards[i];
-			if (!c.e.parent || !c.e.parent.enabled) continue;
-			c.e.setLocalPosition(c.x + Math.sin(sim.time * 0.33 + c.phase) * 0.22, c.y, c.z);
-		}
-		// landing decor sways gently
-		for (const L of [curLanding, nextLanding]) {
-			if (!L.group.enabled) continue;
-			for (const d of L.decor) {
-				d.char.update(sim.time + d.x * 0.7);
+		// fog banks drift gently in the visible corridor(s)
+		const visibleThemes = (state.phase === 'descent' && sim.pendingTheme)
+			? [sim.theme, sim.pendingTheme] : [sim.theme];
+		for (const id of visibleThemes) {
+			for (const c of fogCardsByTheme[id]) {
+				c.e.setLocalPosition(c.x + Math.sin(sim.time * 0.33 + c.phase) * 0.22, c.y, c.z);
 			}
 		}
 	}
@@ -1474,10 +1449,8 @@ export async function createScene(canvas, { seed = 1337, hooks = {} } = {}) {
 
 	if (import.meta.env && import.meta.env.DEV) {
 		window.__cte = {
-			state, sim, landings, spawnActor, applyTheme,
+			state, sim, corridors, spawnActor, applyTheme,
 			get actors() { return actors; },
-			get curLanding() { return curLanding; },
-			get nextLanding() { return nextLanding; },
 			get activeCorridor() { return corridors[sim.theme]; },
 		};
 	}
